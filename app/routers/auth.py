@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.schemas.user import UserCreate, UserResponse,UserLogin
-from app.core.security import hash_password,verify_password
+from app.core.security import hash_password, verify_password, create_access_token
+from app.core.dependencies import get_current_user
 
 router = APIRouter()
 
@@ -53,10 +54,17 @@ def login(user_data:UserLogin,db:Session=Depends(get_db)):
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid email or password"
     )
-
+    access_token = create_access_token(user.id)
     return {
     "message": "Login successful",
+    "access_token": access_token,
+    "token_type": "bearer",
     "user_id": user.id,
     "name": user.name,
     "email": user.email
 }
+
+
+@router.get("/me")
+def get_me(current_user: User = Depends(get_current_user)):
+    return current_user

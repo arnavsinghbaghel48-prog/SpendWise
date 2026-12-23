@@ -3,8 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserCreate, UserResponse
-from app.core.security import hash_password
+from app.schemas.user import UserCreate, UserResponse,UserLogin
+from app.core.security import hash_password,verify_password
 
 router = APIRouter()
 
@@ -35,3 +35,28 @@ def signup(user_data: UserCreate, db: Session = Depends(get_db)):
     db.refresh(new_user)
 
     return new_user
+
+
+
+@router.post("/login")
+def login(user_data:UserLogin,db:Session=Depends(get_db)):
+    user = db.query(User).filter(User.email == user_data.email).first()
+    if not user:
+        raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid email or password"
+    )
+
+
+    if not verify_password(user_data.password, user.hashed_password):
+        raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid email or password"
+    )
+
+    return {
+    "message": "Login successful",
+    "user_id": user.id,
+    "name": user.name,
+    "email": user.email
+}

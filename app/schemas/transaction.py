@@ -2,7 +2,7 @@ from datetime import date,datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class TransactionCreate(BaseModel):
@@ -36,3 +36,19 @@ class TransactionUpdate(BaseModel):
     category: str | None = None
     transaction_type: Literal["income", "expense"] | None = None
     transaction_date: date | None = None
+
+    @model_validator(mode="after")
+    def validate_non_nullable_fields(self):
+        non_nullable_fields = [
+            "title",
+            "amount",
+            "category",
+            "transaction_type",
+            "transaction_date"
+        ]
+
+        for field in non_nullable_fields:
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+
+        return self

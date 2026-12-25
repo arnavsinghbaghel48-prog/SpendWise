@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.transaction import Transaction
-from app.schemas.transaction import TransactionCreate, TransactionResponse
+from app.schemas.transaction import TransactionCreate, TransactionResponse,TransactionUpdate
 from app.core.dependencies import get_current_user
 from app.models.user import User
 
@@ -54,3 +54,36 @@ def create_transaction(
     db.commit()
     db.refresh(new_transaction)
     return new_transaction
+
+@router.patch("/{transaction_id}", response_model=TransactionResponse)
+def update_transaction(
+    transaction_id: int,
+    transaction_data: TransactionUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # Find transaction and verify ownership
+    transaction = db.query(Transaction).filter(
+        Transaction.id == transaction_id,
+        Transaction.user_id == current_user.id
+    ).first()
+
+    # Check whether transaction exists
+    if transaction is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Transaction not found"
+        )
+
+    # Get only the fields provided by the user
+    update_data = transaction_data.model_dump(exclude_unset=True)
+
+    # Update the transaction attributes
+    for key, value in update_data.items():
+        setattr(transaction, key, value)
+
+    # Save changes
+    db.commit()
+    db.refresh(transaction)
+
+    return transaction

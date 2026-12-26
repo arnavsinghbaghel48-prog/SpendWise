@@ -8,6 +8,9 @@ from app.core.dependencies import get_current_user
 from app.models.user import User
 from decimal import Decimal
 from app.schemas.transaction import TransactionSummary
+from typing import Literal
+from fastapi import Query
+
 
 router = APIRouter()
 
@@ -41,13 +44,40 @@ def get_transaction_summary(
         "balance": balance
     }
 
-@router.get("/",response_model=list[TransactionResponse])
-def get_transactions(db:Session=Depends(get_db),
-                     current_user:User=Depends(get_current_user)
-                     ):
-                 transactions=db.query(Transaction).filter(
-                         Transaction.user_id==current_user.id).all()
-                 return transactions     
+
+
+@router.get("/", response_model=list[TransactionResponse])
+def get_transactions(
+    transaction_type: Literal["income", "expense"] | None = None,
+    category: str | None = Query(default=None, description="Filter by category"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    skip:int= Query(default=0,ge=0),
+    limit:int=Query(default=10,gt=0,le=100)
+):
+    query = db.query(Transaction).filter(
+        Transaction.user_id == current_user.id
+    )
+
+    if transaction_type is not None:
+        query = query.filter(
+            Transaction.transaction_type == transaction_type
+        )
+
+    if category is not None:
+       query = query.filter(
+    func.lower(Transaction.category) == category.lower()
+              ) 
+
+    query = query.order_by(
+    Transaction.created_at.desc(),
+    Transaction.id.desc()
+)
+    
+
+    transactions = query.offset(skip).limit(limit).all()
+
+    return transactions    
 
 @router.get("/{transaction_id}",response_model=TransactionResponse)
 def get_transaction(transaction_id: int,

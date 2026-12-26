@@ -1,16 +1,48 @@
 from fastapi import APIRouter, Depends,HTTPException
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func
 from app.database import get_db
 from app.models.transaction import Transaction
 from app.schemas.transaction import TransactionCreate, TransactionResponse,TransactionUpdate
 from app.core.dependencies import get_current_user
 from app.models.user import User
+from decimal import Decimal
+from app.schemas.transaction import TransactionSummary
 
 router = APIRouter()
 
+@router.get("/summary", response_model=TransactionSummary)
+def get_transaction_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    total_income = db.query(
+        func.sum(Transaction.amount)
+    ).filter(
+        Transaction.user_id == current_user.id,
+        Transaction.transaction_type == "income"
+    ).scalar()
+
+    total_expense = db.query(
+        func.sum(Transaction.amount)
+    ).filter(
+        Transaction.user_id == current_user.id,
+        Transaction.transaction_type == "expense"
+    ).scalar()
+
+    total_income = total_income if total_income is not None else Decimal("0")
+    total_expense = total_expense if total_expense is not None else Decimal("0")
+
+    balance = total_income - total_expense
+
+    return {
+        "total_income": total_income,
+        "total_expense": total_expense,
+        "balance": balance
+    }
+
 @router.get("/",response_model=list[TransactionResponse])
-def get_transactions(db:session=Depends(get_db),
+def get_transactions(db:Session=Depends(get_db),
                      current_user:User=Depends(get_current_user)
                      ):
                  transactions=db.query(Transaction).filter(
@@ -109,3 +141,5 @@ def delete_transaction(
         
 
         return {"message": "Transaction deleted successfully"}
+
+

@@ -52,3 +52,8 @@ class TransactionUpdate(BaseModel):
                 raise ValueError(f"{field} cannot be null")
 
         return self
+    
+class TransactionSummary(BaseModel):
+    total_income: Decimal
+    total_expense: Decimal
+    balance: Decimal

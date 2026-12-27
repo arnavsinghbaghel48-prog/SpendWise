@@ -11,6 +11,7 @@ from app.schemas.transaction import TransactionSummary
 from typing import Literal
 from fastapi import Query
 from datetime import date
+from app.schemas.transaction import CategoryExpense
 
 
 router = APIRouter()
@@ -39,10 +40,35 @@ def get_transaction_summary(
 
     balance = total_income - total_expense
 
+    category_expenses=db.query(Transaction.category,
+                               func.sum(Transaction.amount).label("total")
+                               ).filter(
+                                    Transaction.user_id==current_user.id,
+                                    Transaction.transaction_type=="expense"
+                               ).group_by(
+                                    Transaction.category
+                               ).all()
+
+    category_expenses = [
+    {
+        "category": row[0],
+        "total": row[1]
+    }
+    for row in category_expenses
+    ]
+    '''  category_expenses = [
+    CategoryExpense(
+        category=row[0],
+        total=row[1]
+    )
+    for row in category_expenses
+] '''
+
     return {
         "total_income": total_income,
         "total_expense": total_expense,
-        "balance": balance
+        "balance": balance,
+        "category_expenses":category_expenses
     }
 
 

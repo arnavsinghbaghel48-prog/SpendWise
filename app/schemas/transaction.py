@@ -57,3 +57,8 @@ class TransactionSummary(BaseModel):
     total_income: Decimal
     total_expense: Decimal
     balance: Decimal
+    category_expenses: list[CategoryExpense]
+
+class CategoryExpense(BaseModel):
+    category: str
+    total: Decimal

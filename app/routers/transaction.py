@@ -10,6 +10,7 @@ from decimal import Decimal
 from app.schemas.transaction import TransactionSummary
 from typing import Literal
 from fastapi import Query
+from datetime import date
 
 
 router = APIRouter()
@@ -53,7 +54,9 @@ def get_transactions(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
     skip:int= Query(default=0,ge=0),
-    limit:int=Query(default=10,gt=0,le=100)
+    limit:int=Query(default=10,gt=0,le=100),
+    start_date: date | None = None,
+    end_date: date | None = None
 ):
     query = db.query(Transaction).filter(
         Transaction.user_id == current_user.id
@@ -68,6 +71,23 @@ def get_transactions(
        query = query.filter(
     func.lower(Transaction.category) == category.lower()
               ) 
+
+    if start_date is not None and end_date is not None:
+      if start_date > end_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Start date cannot be later than end date"
+        )
+
+    if start_date is not None:
+        query = query.filter(
+        Transaction.transaction_date >= start_date
+    )
+
+    if end_date is not None:
+        query = query.filter(
+        Transaction.transaction_date <= end_date
+    )
 
     query = query.order_by(
     Transaction.created_at.desc(),

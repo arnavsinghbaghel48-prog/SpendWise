@@ -54,9 +54,11 @@ class TransactionUpdate(BaseModel):
         return self
     
 class TransactionSummary(BaseModel):
+    month: int
+    year: int
     total_income: Decimal
     total_expense: Decimal
-    balance: Decimal
+    monthly_savings: Decimal
     category_expenses: list[CategoryExpense]
 
 class CategoryExpense(BaseModel):

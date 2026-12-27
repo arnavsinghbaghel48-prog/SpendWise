@@ -19,32 +19,56 @@ router = APIRouter()
 @router.get("/summary", response_model=TransactionSummary)
 def get_transaction_summary(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    month: int | None = Query(default=None, ge=1, le=12),
+    year: int | None = Query(default=None, ge=2000, le=2100)
 ):
+    today = date.today()
+
+    if month is None:
+      month = today.month
+
+    if year is None:
+      year = today.year
+
+    start_month=date(year,month,1)
+    if month==12:
+      next_month=date(year+1,1,1)
+
+    else:
+         next_month=date(year,month+1,1)
+
+    
     total_income = db.query(
         func.sum(Transaction.amount)
     ).filter(
         Transaction.user_id == current_user.id,
-        Transaction.transaction_type == "income"
+        Transaction.transaction_type == "income",
+        Transaction.transaction_date>=start_month,
+        Transaction.transaction_date<next_month
     ).scalar()
 
     total_expense = db.query(
         func.sum(Transaction.amount)
     ).filter(
         Transaction.user_id == current_user.id,
-        Transaction.transaction_type == "expense"
+        Transaction.transaction_type == "expense",
+        Transaction.transaction_date >= start_month,
+        Transaction.transaction_date < next_month
     ).scalar()
 
     total_income = total_income if total_income is not None else Decimal("0")
     total_expense = total_expense if total_expense is not None else Decimal("0")
 
-    balance = total_income - total_expense
+    monthly_savings = total_income - total_expense
 
     category_expenses=db.query(Transaction.category,
                                func.sum(Transaction.amount).label("total")
                                ).filter(
                                     Transaction.user_id==current_user.id,
-                                    Transaction.transaction_type=="expense"
+                                    Transaction.transaction_type=="expense",
+                                    Transaction.transaction_date >= start_month,
+                                    Transaction.transaction_date < next_month
                                ).group_by(
                                     Transaction.category
                                ).all()
@@ -67,8 +91,10 @@ def get_transaction_summary(
     return {
         "total_income": total_income,
         "total_expense": total_expense,
-        "balance": balance,
-        "category_expenses":category_expenses
+        "monthly_savings": monthly_savings,
+        "category_expenses":category_expenses,
+        "month": month,
+        "year": year
     }
 
 
